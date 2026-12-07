@@ -95,38 +95,48 @@ async function transcribeAudioWithGemini(buffer, mimeType, lang, apiKey, roughTr
 
 async function polishTextWithGemini(rawText, lang, apiKey) {
   if (!apiKey || !rawText?.trim()) return null;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    const langHint = lang === 'hi' ? 'Write in refined Hindi (Devanagari).' : 'Write in crisp, natural, authentic English suitable for an Indian UG college application.';
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            role: 'user',
-            parts: [{
-              text: `Polish this student's raw college-application thought/transcript: "${rawText}". Fix any speech-to-text errors, remove spoken greetings and meta-commands ("hi", "save these thoughts for me"), organize into smooth natural sentences, preserve all real facts without inventing details, and avoid generic cliché intros/outros. ${langHint} Return ONLY the polished paragraph.`
-            }]
-          }],
-          generationConfig: {
-            thinkingConfig: { thinkingBudget: 0 },
-            temperature: 0.3,
-            maxOutputTokens: 450
-          }
-        }),
-        signal: controller.signal
+  const langHint = lang === 'hi'
+    ? 'Write in refined, natural Hindi (Devanagari).'
+    : 'Write in crisp, compelling, natural English suitable for a top Indian undergraduate college application (Ashoka, FLAME, Krea style).';
+  const payload = JSON.stringify({
+    contents: [{
+      role: 'user',
+      parts: [{
+        text: `Transform this rough student voice note / thought into a genuinely polished, distinct 2–4 sentence college-application essay paragraph: "${rawText}". Fix speech-to-text errors, remove greetings and meta-commands, noticeably elevate sentence flow, structure, and vocabulary beyond the raw transcript (do not just copy the raw wording), keep 100% of the student's real facts without inventing details, and avoid generic cliché intros/outros. ${langHint} Return ONLY the polished paragraph.`
+      }]
+    }],
+    generationConfig: {
+      temperature: 0.45,
+      maxOutputTokens: 450
+    }
+  });
+
+  for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          signal: controller.signal
+        }
+      );
+      clearTimeout(timer);
+      if (!res.ok) {
+        console.warn(`Gemini text polish (${model}) failed:`, res.status);
+        continue;
       }
-    );
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim() || null;
-  } catch {
-    return null;
+      const data = await res.json();
+      const out = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
+      if (out) return out;
+    } catch (err) {
+      console.warn(`Gemini text polish (${model}) error:`, err.message);
+    }
   }
+  return null;
 }
 
 app.use(express.json({ limit: '2mb' }));
