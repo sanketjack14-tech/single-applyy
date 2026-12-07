@@ -32,11 +32,23 @@ const upload = multer({
   limits: { fileSize: 15 * 1024 * 1024 }
 });
 
+function normalizeAudioMime(rawMime = '', filename = '') {
+  const base = (rawMime || '').toLowerCase().split(';')[0].trim();
+  if (base === 'audio/mp4' || base === 'audio/m4a' || base === 'audio/x-m4a' || filename.endsWith('.m4a') || filename.endsWith('.mp4')) {
+    return 'audio/mp4';
+  }
+  if (base === 'audio/ogg' || filename.endsWith('.ogg')) return 'audio/ogg';
+  if (base === 'audio/wav' || base === 'audio/x-wav' || filename.endsWith('.wav')) return 'audio/wav';
+  if (base === 'audio/mpeg' || filename.endsWith('.mp3') || filename.endsWith('.mpeg')) return 'audio/mpeg';
+  return 'audio/webm';
+}
+
 async function transcribeAudioWithGemini(buffer, mimeType, lang, apiKey, roughTranscript = '') {
   if (!apiKey || !buffer?.length) return null;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 16000);
+    const cleanMime = normalizeAudioMime(mimeType);
     const langHint = lang === 'hi'
       ? 'Write the polished draft in refined Hindi (Devanagari).'
       : 'Write the polished draft in crisp, natural, authentic English suitable for an Indian undergraduate college application (Ashoka/FLAME/Krea style).';
@@ -51,7 +63,7 @@ async function transcribeAudioWithGemini(buffer, mimeType, lang, apiKey, roughTr
             role: 'user',
             parts: [
               { text: `Listen to this high school student's voice memo for their Indian undergraduate college application.${roughNote} Fix any speech-to-text mishearings (names, places, Indian initiatives, acronyms), remove spoken fillers ("hi", "um", "save this for me"), keep 100% of their authentic facts, and DO NOT add cliché boilerplate intros/outros. ${langHint} Return strict JSON only: {"title": "short 3-6 word title", "transcript": "cleaned verbatim transcript", "polished": "polished natural application-ready paragraph"}` },
-              { inline_data: { mime_type: mimeType || 'audio/webm', data: buffer.toString('base64') } }
+              { inline_data: { mime_type: cleanMime, data: buffer.toString('base64') } }
             ]
           }],
           generationConfig: {
@@ -64,13 +76,17 @@ async function transcribeAudioWithGemini(buffer, mimeType, lang, apiKey, roughTr
       }
     );
     clearTimeout(timer);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn('Gemini audio transcription failed:', res.status, await res.text().catch(() => ''));
+      return null;
+    }
     const data = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '';
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return null;
     return JSON.parse(jsonMatch[0]);
-  } catch {
+  } catch (err) {
+    console.warn('Gemini audio transcription error:', err.message);
     return null;
   }
 }
@@ -189,7 +205,7 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-// Serve recorded voice thoughts safely
+// Serve recorded voice thoughts safely with explicit MIME types for iOS Safari / Android PWA playback
 app.get('/api/audio/:filename', async (req, res) => {
   try {
     const safeName = path.basename(req.params.filename || '');
@@ -198,6 +214,7 @@ app.get('/api/audio/:filename', async (req, res) => {
     }
     const fullPath = path.join(AUDIO_DIR, safeName);
     await fs.access(fullPath);
+    res.setHeader('Content-Type', normalizeAudioMime('', safeName));
     res.sendFile(fullPath);
   } catch {
     res.status(404).json({ error: 'Audio recording not found.' });
@@ -218,26 +235,29 @@ app.post('/api/drafts/voice', upload.single('audio'), async (req, res) => {
 
     if (req.file && req.file.buffer?.length) {
       await fs.mkdir(AUDIO_DIR, { recursive: true });
-      const mime = (req.file.mimetype || 'audio/webm').toLowerCase();
-      const ext = mime.includes('mp4') || mime.includes('m4a')
-        ? 'm4a'
-        : mime.includes('ogg')
+      const cleanMime = normalizeAudioMime(req.file.mimetype, req.file.originalname || '');
+      const ext = cleanMime === 'audio/mp4'
+        ? 'mp4'
+        : cleanMime === 'audio/ogg'
           ? 'ogg'
-          : mime.includes('wav')
+          : cleanMime === 'audio/wav'
             ? 'wav'
-            : mime.includes('mpeg')
+            : cleanMime === 'audio/mpeg'
               ? 'mpeg'
               : 'webm';
       audioFile = `voice-${crypto.randomBytes(6).toString('hex')}.${ext}`;
       await fs.writeFile(path.join(AUDIO_DIR, audioFile), req.file.buffer);
       audioUrl = `/api/audio/${audioFile}`;
 
-      // If Gemini API key is available, always use multimodal Gemini to fix ASR mishearings & polish cleanly!
+      // If Gemini API key is available, always use multimodal Gemini with bare MIME type to transcribe & polish cleanly!
       if (apiKey) {
-        const geminiAudio = await transcribeAudioWithGemini(req.file.buffer, mime, preferredLang, apiKey, transcript);
+        const geminiAudio = await transcribeAudioWithGemini(req.file.buffer, cleanMime, preferredLang, apiKey, transcript);
         if (geminiAudio?.transcript) transcript = geminiAudio.transcript.trim();
         if (geminiAudio?.polished) aiPolished = geminiAudio.polished.trim();
       }
+    } else if (transcript && apiKey) {
+      // Speech-only capture (mobile PWA without simultaneous MediaRecorder): still polish via Gemini if key is set
+      aiPolished = await polishTextWithGemini(transcript, preferredLang, apiKey);
     }
 
     if (!transcript && !audioUrl) {

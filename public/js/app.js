@@ -25,11 +25,12 @@ const voiceRecorder = {
   stream: null,
   chunks: [],
   recognition: null,
+  committedTranscript: '',
   finalTranscript: '',
   interimTranscript: '',
   startedAt: 0,
   timerId: null,
-  mimeType: 'audio/webm'
+  mimeType: ''
 };
 
 const MOBILE_MQ = window.matchMedia('(max-width: 860px)');
@@ -1222,6 +1223,83 @@ function resetVoiceUi(surface) {
   if (ui.timer) ui.timer.textContent = '00:00';
 }
 
+function getCombinedVoiceTranscript() {
+  return [
+    voiceRecorder.committedTranscript,
+    voiceRecorder.finalTranscript,
+    voiceRecorder.interimTranscript
+  ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function startSpeechRecognitionInstance(speechLang, ui, allowFallbackReleaseMic) {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) return null;
+
+  const rec = new SpeechRec();
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.lang = speechLang;
+
+  rec.onresult = (event) => {
+    let sessionFinal = '';
+    let sessionInterim = '';
+    for (let i = 0; i < event.results.length; i += 1) {
+      const piece = event.results[i][0]?.transcript || '';
+      if (event.results[i].isFinal) sessionFinal += `${piece} `;
+      else sessionInterim += piece;
+    }
+    voiceRecorder.finalTranscript = sessionFinal.trim();
+    voiceRecorder.interimTranscript = sessionInterim.trim();
+    const combined = getCombinedVoiceTranscript();
+    if (ui.transcriptEl) {
+      ui.transcriptEl.textContent = combined || 'Listening… speak clearly in English, Hinglish, or हिन्दी.';
+    }
+  };
+
+  rec.onerror = (event) => {
+    const errCode = event?.error || '';
+    // On mobile/PWA or some desktop mics, holding getUserMedia simultaneously causes audio-capture lock
+    if ((errCode === 'audio-capture' || errCode === 'aborted') && allowFallbackReleaseMic && voiceRecorder.stream) {
+      try {
+        if (voiceRecorder.mediaRecorder && voiceRecorder.mediaRecorder.state !== 'inactive') {
+          voiceRecorder.mediaRecorder.stop();
+        }
+      } catch { /* ignore */ }
+      voiceRecorder.stream.getTracks().forEach((t) => t.stop());
+      voiceRecorder.stream = null;
+      voiceRecorder.mediaRecorder = null;
+      voiceRecorder.chunks = [];
+    } else if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+      if (ui.transcriptEl && !getCombinedVoiceTranscript()) {
+        ui.transcriptEl.textContent = 'Browser speech-to-text is blocked in this PWA mode. Audio is still recording (add a Gemini key in AI Mode for automatic audio transcription).';
+      }
+    }
+  };
+
+  rec.onend = () => {
+    // Commit finished words BEFORE restarting so pauses never wipe prior speech!
+    if (voiceRecorder.finalTranscript) {
+      voiceRecorder.committedTranscript = [voiceRecorder.committedTranscript, voiceRecorder.finalTranscript].filter(Boolean).join(' ').trim();
+      voiceRecorder.finalTranscript = '';
+      voiceRecorder.interimTranscript = '';
+    }
+    if (voiceRecorder.active && voiceRecorder.recognition === rec) {
+      setTimeout(() => {
+        if (voiceRecorder.active && voiceRecorder.recognition === rec) {
+          try { rec.start(); } catch { /* ignore */ }
+        }
+      }, 120);
+    }
+  };
+
+  try {
+    rec.start();
+    return rec;
+  } catch {
+    return null;
+  }
+}
+
 async function startVoiceThoughtRecording(surface) {
   if (voiceRecorder.active) {
     if (voiceRecorder.surface === surface) {
@@ -1231,66 +1309,54 @@ async function startVoiceThoughtRecording(surface) {
     cancelVoiceThoughtRecording();
   }
 
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    announce('Your browser does not support audio recording. Try Chrome, Edge, or Safari.');
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const supportsMediaRecorder = Boolean(navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined');
+  if (!SpeechRec && !supportsMediaRecorder) {
+    announce('Your browser does not support voice recording. Try Chrome, Edge, or Safari.');
     return;
   }
 
   const s = UI_STRINGS[appState.lang] || UI_STRINGS.en;
   const ui = getVoiceElements(surface);
   const speechLang = appState.lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const isMobileOrPwa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || window.matchMedia('(display-mode: standalone)').matches
+    || window.navigator.standalone === true;
+  const hasGeminiAudioAI = Boolean(appState.geminiKey || appState.hasServerGeminiKey);
+
+  // On mobile/standalone PWA without Gemini audio transcription, don't let getUserMedia lock the mic away from SpeechRecognition!
+  const shouldRecordAudio = supportsMediaRecorder && (!isMobileOrPwa || !SpeechRec || hasGeminiAudioAI);
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mimeType = pickSupportedAudioMime();
-    const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-
     voiceRecorder.active = true;
     voiceRecorder.surface = surface;
-    voiceRecorder.stream = stream;
-    voiceRecorder.mediaRecorder = mr;
-    voiceRecorder.mimeType = mr.mimeType || mimeType || 'audio/webm';
     voiceRecorder.chunks = [];
+    voiceRecorder.committedTranscript = '';
     voiceRecorder.finalTranscript = '';
     voiceRecorder.interimTranscript = '';
     voiceRecorder.startedAt = Date.now();
+    voiceRecorder.mimeType = '';
 
-    mr.addEventListener('dataavailable', (e) => {
-      if (e.data && e.data.size > 0) voiceRecorder.chunks.push(e.data);
-    });
-    mr.start(250);
+    if (shouldRecordAudio) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime = pickSupportedAudioMime();
+      const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
 
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      voiceRecorder.stream = stream;
+      voiceRecorder.mediaRecorder = mr;
+      voiceRecorder.mimeType = mr.mimeType || preferredMime || '';
+
+      mr.addEventListener('dataavailable', (e) => {
+        if (e.data && e.data.size > 0) {
+          if (e.data.type) voiceRecorder.mimeType = e.data.type;
+          voiceRecorder.chunks.push(e.data);
+        }
+      });
+      mr.start(250);
+    }
+
     if (SpeechRec) {
-      const rec = new SpeechRec();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = speechLang;
-      rec.onresult = (event) => {
-        let finalText = '';
-        let interimText = '';
-        for (let i = 0; i < event.results.length; i += 1) {
-          const piece = event.results[i][0]?.transcript || '';
-          if (event.results[i].isFinal) finalText += `${piece} `;
-          else interimText += piece;
-        }
-        voiceRecorder.finalTranscript = finalText.trim();
-        voiceRecorder.interimTranscript = interimText.trim();
-        const combined = `${voiceRecorder.finalTranscript} ${voiceRecorder.interimTranscript}`.trim();
-        if (ui.transcriptEl) ui.transcriptEl.textContent = combined || 'Listening…';
-      };
-      rec.onerror = () => {};
-      rec.onend = () => {
-        if (voiceRecorder.active && voiceRecorder.recognition === rec) {
-          try { rec.start(); } catch { /* ignore */ }
-        }
-      };
-      try {
-        rec.start();
-        voiceRecorder.recognition = rec;
-      } catch {
-        voiceRecorder.recognition = null;
-      }
+      voiceRecorder.recognition = startSpeechRecognitionInstance(speechLang, ui, !hasGeminiAudioAI);
     }
 
     if (ui.bar) ui.bar.hidden = false;
@@ -1299,9 +1365,11 @@ async function startVoiceThoughtRecording(surface) {
     if (ui.status) ui.status.textContent = s.voiceRecordingActive;
     if (ui.langTag) ui.langTag.textContent = speechLang;
     if (ui.transcriptEl) {
-      ui.transcriptEl.textContent = SpeechRec
+      ui.transcriptEl.textContent = voiceRecorder.recognition
         ? 'Listening… speak your thought in English, Hinglish, or हिन्दी!'
-        : 'Recording audio… your voice memo will be saved to Drafts (auto-transcribed if Gemini key is configured).';
+        : hasGeminiAudioAI
+          ? 'Recording audio… Gemini will transcribe and polish your voice thought when you stop!'
+          : 'Recording audio… tip: add a Gemini API key in AI Mode for automatic voice transcription on iPhone/standalone PWA.';
     }
 
     voiceRecorder.timerId = setInterval(() => {
@@ -1327,6 +1395,9 @@ function cancelVoiceThoughtRecording() {
   } catch { /* ignore */ }
   cleanupVoiceResources();
   voiceRecorder.chunks = [];
+  voiceRecorder.committedTranscript = '';
+  voiceRecorder.finalTranscript = '';
+  voiceRecorder.interimTranscript = '';
   voiceRecorder.surface = null;
   resetVoiceUi(surface);
   announce('Voice recording cancelled.');
@@ -1337,32 +1408,75 @@ async function stopAndSaveVoiceThought() {
   const surface = voiceRecorder.surface;
   const ui = getVoiceElements(surface);
   if (ui.saveBtn) ui.saveBtn.disabled = true;
-  if (ui.status) ui.status.textContent = 'Saving to Drafts…';
+  if (ui.status) ui.status.textContent = 'Finalizing & saving…';
 
   const durationSec = Math.max(1, Math.round((Date.now() - voiceRecorder.startedAt) / 1000));
-  const transcript = `${voiceRecorder.finalTranscript} ${voiceRecorder.interimTranscript}`.trim();
   const mr = voiceRecorder.mediaRecorder;
+  const rec = voiceRecorder.recognition;
   voiceRecorder.active = false;
 
-  const audioBlob = await new Promise((resolve) => {
-    if (!mr || mr.state === 'inactive') {
-      resolve(new Blob(voiceRecorder.chunks, { type: voiceRecorder.mimeType || 'audio/webm' }));
-      return;
-    }
-    mr.addEventListener('stop', () => {
-      resolve(new Blob(voiceRecorder.chunks, { type: voiceRecorder.mimeType || 'audio/webm' }));
-    }, { once: true });
-    try { mr.stop(); } catch { resolve(new Blob(voiceRecorder.chunks, { type: voiceRecorder.mimeType || 'audio/webm' })); }
-  });
+  // 1. Gracefully stop SpeechRecognition FIRST and give it up to 450ms to flush the last spoken phrase!
+  if (rec) {
+    await new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
+      const timeout = setTimeout(done, 450);
+      const prevOnEnd = rec.onend;
+      rec.onend = () => {
+        if (typeof prevOnEnd === 'function') prevOnEnd();
+        done();
+      };
+      try { rec.stop(); } catch { done(); }
+    });
+    voiceRecorder.recognition = null;
+  }
+
+  // 2. Stop MediaRecorder cleanly and collect final audio chunk
+  let audioBlob = null;
+  if (mr) {
+    audioBlob = await new Promise((resolve) => {
+      const finish = () => {
+        const type = voiceRecorder.mimeType || mr.mimeType || 'audio/webm';
+        resolve(voiceRecorder.chunks.length ? new Blob(voiceRecorder.chunks, { type }) : null);
+      };
+      if (mr.state === 'inactive') {
+        finish();
+        return;
+      }
+      mr.addEventListener('stop', finish, { once: true });
+      try {
+        if (typeof mr.requestData === 'function') mr.requestData();
+        mr.stop();
+      } catch {
+        finish();
+      }
+    });
+  }
+
+  const transcript = getCombinedVoiceTranscript();
+  const actualMime = (audioBlob?.type || voiceRecorder.mimeType || 'audio/webm').toLowerCase();
 
   cleanupVoiceResources();
   voiceRecorder.surface = null;
   resetVoiceUi(surface);
 
+  if (!transcript && (!audioBlob || audioBlob.size === 0)) {
+    announce('No speech or audio was detected. Please check microphone permission and try again.');
+    return;
+  }
+
   try {
-    const ext = voiceRecorder.mimeType.includes('mp4') ? 'm4a' : voiceRecorder.mimeType.includes('ogg') ? 'ogg' : 'webm';
+    const ext = actualMime.includes('mp4') || actualMime.includes('m4a')
+      ? 'mp4'
+      : actualMime.includes('ogg')
+        ? 'ogg'
+        : 'webm';
     const fd = new FormData();
-    fd.append('audio', audioBlob, `thought.${ext}`);
+    if (audioBlob && audioBlob.size > 0) {
+      fd.append('audio', audioBlob, `thought.${ext}`);
+    }
     fd.append('transcript', transcript);
     fd.append('durationSec', String(durationSec));
     fd.append('lang', appState.lang);
