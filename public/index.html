@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#007940">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Applyy Buddy">
+  <title>Simple Applyy Buddy | AI Admissions Advisor</title>
+  <meta name="description" content="Clean Gemini-inspired AI admissions chatbot for Single Applyy (singleapplyy.in): compare 25 top Indian universities or any external school live, capture text and voice thoughts into drafts, and get resume-based recommendations in English, Hinglish, and Hindi.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Mobile backdrop for collapsible sidebar drawer -->
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <div class="app-shell">
+    <!-- ====================================================================
+         COLLAPSIBLE LEFT SIDEBAR (Gemini-Style Menu)
+         ==================================================================== -->
+    <aside class="sidebar" id="sidebar" aria-label="Workspace menu">
+      <div class="sidebar-top">
+        <button
+          type="button"
+          class="icon-btn"
+          id="sidebar-toggle-btn"
+          aria-label="Toggle navigation menu"
+          aria-expanded="true"
+          aria-controls="sidebar"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+
+        <a href="#advisor" class="sidebar-brand" id="brand-home" aria-label="Single Applyy Home">
+          <svg width="136" height="26" viewBox="0 0 260 46" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <text x="0" y="34" font-family="Quicksand, system-ui, sans-serif" font-weight="700" font-size="34" fill="#007940" letter-spacing="-0.8">Single</text>
+            <path d="M114 35L127 7L140 35H133.5L130.5 28H123.5L120.5 35H114Z" fill="#007940"/>
+            <path d="M127 7L140 35H133.5L127 19.5V7Z" fill="#1184bd"/>
+            <path d="M119 23.5L136.5 14.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+            <text x="143" y="34" font-family="Quicksand, system-ui, sans-serif" font-weight="700" font-size="34" fill="#1184bd" letter-spacing="-0.8">pply</text>
+            <text x="212" y="34" font-family="Quicksand, system-ui, sans-serif" font-weight="700" font-size="34" fill="#007940" letter-spacing="-0.8">y</text>
+          </svg>
+        </a>
+      </div>
+
+      <button type="button" class="new-chat-btn" id="new-chat-btn" aria-label="Start new chat">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span class="sidebar-label" data-i18n="newChat">New chat</span>
+      </button>
+
+      <nav class="sidebar-nav" aria-label="Primary">
+        <ul>
+          <li>
+            <button type="button" class="side-nav-item is-active" data-view="advisor" id="nav-advisor" title="Chat">
+              <span class="side-icon" aria-hidden="true">💬</span>
+              <span class="sidebar-label" data-i18n="navAdvisor">Chat</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="side-nav-item" data-view="universities" id="nav-universities" title="25 Top Schools">
+              <span class="side-icon" aria-hidden="true">🏛️</span>
+              <span class="sidebar-label" data-i18n="navUniversities">25 Top Schools</span>
+              <span class="side-badge sidebar-label" id="badge-shortlist">2</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="side-nav-item" data-view="drafts" id="nav-drafts" title="Drafts Vault">
+              <span class="side-icon" aria-hidden="true">📝</span>
+              <span class="sidebar-label" data-i18n="navDrafts">Drafts Vault</span>
+              <span class="side-badge sidebar-label" id="badge-drafts">1</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="side-nav-item" data-view="form" id="nav-form" title="Application Form">
+              <span class="side-icon" aria-hidden="true">📋</span>
+              <span class="sidebar-label" data-i18n="navForm">Application Form</span>
+              <span class="side-badge sidebar-label" id="badge-form">0/7</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="side-nav-item" data-view="profile" id="nav-profile" title="Profile & Resume">
+              <span class="side-icon" aria-hidden="true">📄</span>
+              <span class="sidebar-label" data-i18n="navProfile">Profile &amp; Resume</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="side-nav-item is-install-btn" id="install-app-btn" title="Install Simple Applyy Buddy" hidden>
+          <span class="side-icon" aria-hidden="true">📲</span>
+          <span class="sidebar-label" data-i18n="installApp">Install app</span>
+        </button>
+        <button type="button" class="side-nav-item" id="open-settings-btn" title="AI Mode & Settings">
+          <span class="side-icon" aria-hidden="true"><span class="status-dot" id="ai-status-dot"></span></span>
+          <span class="sidebar-label" id="ai-mode-label">Built-in AI</span>
+        </button>
+        <a href="https://www.singleapplyy.in/" target="_blank" rel="noopener noreferrer" class="sidebar-site-link sidebar-label">
+          singleapplyy.in ↗
+        </a>
+      </div>
+    </aside>
+
+    <!-- ====================================================================
+         MAIN WORKSPACE (Minimal Top Bar + Pure Centered Canvas)
+         ==================================================================== -->
+    <div class="workspace-shell" id="workspace-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="icon-btn mobile-menu-btn"
+            id="mobile-menu-btn"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="sidebar"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <span class="topbar-title">Simple Applyy <span class="topbar-accent">Buddy</span></span>
+        </div>
+
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <button type="button" class="lang-btn is-active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="hinglish" aria-pressed="false">Hinglish</button>
+          <button type="button" class="lang-btn" data-lang="hi" aria-pressed="false" lang="hi">हिन्दी</button>
+        </div>
+      </header>
+
+      <div class="offline-banner" id="offline-banner" role="status" hidden>
+        You’re offline — you can still browse the 25 cached universities and read your saved Drafts Vault.
+      </div>
+
+      <main class="main-canvas">
+        <!-- ================================================================
+             VIEW 1: CLEAN GEMINI-STYLE CHAT
+             ================================================================ -->
+        <section id="view-advisor" class="view-panel view-chat">
+          <div class="chat-scroll-area" id="chat-scroll-area">
+            <!-- Empty / Welcome State (hides smoothly once chat starts) -->
+            <div class="chat-welcome" id="chat-welcome">
+              <div class="welcome-mark" aria-hidden="true">
+                <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+                  <path d="M7 29L18 6L29 29H23.2L20.8 23.4H15.2L12.8 29H7Z" fill="#007940"/>
+                  <path d="M18 6L29 29H23.2L18 16.5V6Z" fill="#1184bd"/>
+                  <path d="M11.5 20L25.5 12.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <h1 id="main-content" class="welcome-title" tabindex="-1">Hello! Let’s plan your college journey.</h1>
+              <p class="welcome-subtitle" id="welcome-subtitle">Compare India’s top 25 universities, look up any external school live, record thoughts into drafts, or upload your resume — in English, Hinglish, or हिन्दी.</p>
+
+              <div class="welcome-prompts" id="starter-chips" aria-label="Suggested prompts"></div>
+            </div>
+
+            <!-- Conversation Stream -->
+            <div class="chat-messages" id="chat-messages" aria-live="polite" aria-label="Conversation with Simple Applyy Buddy"></div>
+          </div>
+
+          <!-- Floating Gemini-Style Composer Pill -->
+          <div class="composer-dock">
+            <form class="composer-pill" id="chat-form" aria-labelledby="chat-composer-label">
+              <span id="chat-composer-label" class="visually-hidden">Message Simple Applyy Buddy</span>
+
+              <!-- Inline Voice Recording Strip (visible only while recording) -->
+              <div class="voice-recorder-bar" id="chat-voice-bar" hidden>
+                <div class="voice-recorder-head">
+                  <div class="voice-status-wrap">
+                    <span class="rec-dot" aria-hidden="true"></span>
+                    <strong id="chat-voice-status">Recording…</strong>
+                    <span class="voice-timer" id="chat-voice-timer">00:00</span>
+                    <span class="pill-tag is-blue" id="chat-voice-lang-tag">en-IN</span>
+                  </div>
+                  <div class="voice-controls">
+                    <button type="button" class="btn-ghost btn-sm" id="chat-voice-cancel">Cancel</button>
+                    <button type="button" class="btn-primary btn-sm" id="chat-voice-save">Stop &amp; Save Draft</button>
+                  </div>
+                </div>
+                <p class="voice-live-transcript" id="chat-voice-transcript">Speak naturally in English, Hinglish, or हिन्दी…</p>
+              </div>
+
+              <label for="chat-input" class="visually-hidden">Ask Simple Applyy Buddy</label>
+              <textarea
+                id="chat-input"
+                name="message"
+                class="composer-textarea"
+                rows="1"
+                placeholder="Ask Simple Applyy Buddy anything — compare colleges, record a thought, or chat in Hindi / Hinglish…"
+                enterkeyhint="send"
+              ></textarea>
+
+              <div class="composer-actions">
+                <div class="composer-tools">
+                  <button type="button" class="composer-tool-btn" id="chat-upload-trigger" title="Upload Resume (PDF, DOCX, TXT)">
+                    <span aria-hidden="true">📎</span>
+                    <span class="tool-label" id="chat-upload-text">Upload resume</span>
+                  </button>
+                  <input type="file" id="quick-resume-input" class="visually-hidden" accept=".pdf,.docx,.txt,.md">
+
+                  <button type="button" class="composer-tool-btn" id="thought-mode-btn" aria-pressed="false" title="Save next message as a Draft">
+                    <span aria-hidden="true">📝</span>
+                    <span class="tool-label" id="thought-mode-text">Thought</span>
+                  </button>
+
+                  <button type="button" class="composer-tool-btn is-voice-btn" id="chat-voice-btn" aria-pressed="false" title="Record voice thought to Drafts">
+                    <span aria-hidden="true">🎙️</span>
+                    <span class="tool-label" id="chat-voice-text">Voice thought</span>
+                  </button>
+                </div>
+
+                <button type="submit" class="send-circle-btn" id="chat-send-btn" aria-label="Send message">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="19" x2="12" y2="5"></line>
+                    <polyline points="5 12 12 5 19 12"></polyline>
+                  </svg>
+                </button>
+              </div>
+            </form>
+            <p class="composer-footnote" id="composer-footnote">Simple Applyy Buddy • 25 verified Indian universities + live public web lookup • EN / Hinglish / हिन्दी</p>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             VIEW 2: 25 TOP SCHOOLS DIRECTORY (Opened from Left Menu)
+             ================================================================ -->
+        <section id="view-universities" class="view-panel view-page" hidden>
+          <div class="page-inner">
+            <div class="page-header">
+              <h1 id="dir-title" tabindex="-1">25 Top Undergraduate Schools of India</h1>
+              <p id="dir-sub">Verified details from official university websites — fees, scholarships, entrance exams, deadlines &amp; family takeaways.</p>
+            </div>
+
+            <div class="external-lookup-card">
+              <h2 id="ext-lookup-title">Look up or compare any school outside these 25</h2>
+              <p id="ext-lookup-desc">Enter any Indian university (e.g., Woxsen, Bennett, BML Munjal, Shoolini, IIT Bombay) to pull live public web &amp; review data.</p>
+              <form class="external-lookup-form" id="dir-external-form">
+                <label for="dir-external-school" class="visually-hidden">External school name</label>
+                <input type="text" id="dir-external-school" name="schoolName" placeholder="e.g., Woxsen University, Bennett University, Shoolini…" required>
+                <label for="dir-compare-against" class="visually-hidden">Compare against a database university</label>
+                <select id="dir-compare-against" class="plug-select">
+                  <option value="">Lookup standalone</option>
+                  <option value="ashoka" selected>vs Ashoka University</option>
+                  <option value="flame">vs FLAME University</option>
+                  <option value="plaksha">vs Plaksha University</option>
+                  <option value="bits-pilani">vs BITS Pilani</option>
+                  <option value="snu">vs Shiv Nadar (SNU)</option>
+                  <option value="christ">vs Christ University</option>
+                </select>
+                <button type="submit" class="btn-primary btn-sm" id="ext-lookup-btn">Live Lookup &amp; Compare</button>
+              </form>
+            </div>
+
+            <search>
+              <form class="filter-bar" id="uni-filter-form">
+                <label for="uni-search" class="visually-hidden">Search 25 universities</label>
+                <input type="search" id="uni-search" name="q" placeholder="Search by name, city, major (Economics, CS, Pune, SAT)…">
+                <label for="uni-category-filter" class="visually-hidden">Filter by category</label>
+                <select id="uni-category-filter" name="category">
+                  <option value="All">All Categories (25)</option>
+                  <option value="Liberal Arts & Multidisciplinary">Liberal Arts &amp; Multidisciplinary</option>
+                  <option value="New-Age Tech & STEM">New-Age Tech &amp; STEM</option>
+                  <option value="New-Age Business & Entrepreneurship">New-Age Business &amp; Entrepreneurship</option>
+                  <option value="Premier Tech & Research">Premier Tech &amp; Research</option>
+                  <option value="Comprehensive Private">Comprehensive Private</option>
+                  <option value="Legacy Public / Autonomous">Legacy Public / Autonomous</option>
+                </select>
+                <label for="uni-region-filter" class="visually-hidden">Filter by region</label>
+                <select id="uni-region-filter" name="region">
+                  <option value="All">All Regions</option>
+                  <option value="North">North India</option>
+                  <option value="West">West India</option>
+                  <option value="South">South India</option>
+                </select>
+                <button type="button" class="btn-secondary btn-sm" id="dir-compare-selected-btn">Compare Shortlisted (2)</button>
+              </form>
+            </search>
+
+            <div class="uni-grid" id="universities-grid"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             VIEW 3: DRAFTS VAULT (Opened from Left Menu)
+             ================================================================ -->
+        <section id="view-drafts" class="view-panel view-page" hidden>
+          <div class="page-inner">
+            <div class="page-header">
+              <h1 id="drafts-title" tabindex="-1">Drafts Vault</h1>
+              <p id="drafts-sub">Thoughts and voice memos captured from chat appear here, polished and ready to plug into any Common Application Form section.</p>
+            </div>
+
+            <div class="clean-card" style="margin-bottom: 20px;">
+              <form id="manual-draft-form" class="draft-quick-form">
+                <div class="form-field" style="margin-bottom: 0; flex: 1;">
+                  <label for="manual-thought-input">Jot down or record a new thought</label>
+                  <textarea id="manual-thought-input" name="rawThought" rows="2" placeholder="Write a memory, achievement, activity, or reflection in English, Hinglish, or हिन्दी…" required></textarea>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn-secondary btn-sm" id="vault-voice-btn" aria-pressed="false">🎙️ <span id="vault-voice-text">Voice thought</span></button>
+                  <button type="submit" class="btn-primary btn-sm">Save Draft</button>
+                </div>
+              </form>
+
+              <div class="voice-recorder-bar" id="vault-voice-bar" hidden style="margin-top: 12px; margin-bottom: 0;">
+                <div class="voice-recorder-head">
+                  <div class="voice-status-wrap">
+                    <span class="rec-dot" aria-hidden="true"></span>
+                    <strong id="vault-voice-status">Recording…</strong>
+                    <span class="voice-timer" id="vault-voice-timer">00:00</span>
+                    <span class="pill-tag is-blue" id="vault-voice-lang-tag">en-IN</span>
+                  </div>
+                  <div class="voice-controls">
+                    <button type="button" class="btn-ghost btn-sm" id="vault-voice-cancel">Cancel</button>
+                    <button type="button" class="btn-primary btn-sm" id="vault-voice-save">Stop &amp; Save Draft</button>
+                  </div>
+                </div>
+                <p class="voice-live-transcript" id="vault-voice-transcript">Speak naturally in English, Hinglish, or हिन्दी…</p>
+              </div>
+            </div>
+
+            <div class="drafts-grid" id="drafts-vault-grid"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             VIEW 4: COMMON APPLICATION FORM (Opened from Left Menu)
+             ================================================================ -->
+        <section id="view-form" class="view-panel view-page" hidden>
+          <div class="page-inner">
+            <div class="page-header">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+                <div>
+                  <h1 id="form-title" tabindex="-1">Common Application Form</h1>
+                  <p id="form-sub">Build your profile once. Plug saved drafts into any section below and reuse them across partner universities.</p>
+                </div>
+                <button type="button" class="btn-secondary btn-sm" id="export-form-btn">Export Packet (.txt)</button>
+              </div>
+              <div class="progress-wrap">
+                <label for="form-progress" style="font-weight:700; font-size:13px;">Readiness:</label>
+                <progress id="form-progress" value="0" max="7"></progress>
+                <span id="form-progress-text" style="font-weight:700; font-size:13px; color:var(--green-700);">0 of 7 sections started</span>
+              </div>
+            </div>
+
+            <div class="form-workspace">
+              <div id="application-form-sections"></div>
+              <aside class="clean-card sticky-picker" aria-label="Plug saved drafts into form">
+                <h2 style="font-size:18px; margin-bottom:4px;">Plug Saved Drafts</h2>
+                <p class="field-hint" style="margin-bottom:12px;">Insert any saved thought directly into a form section.</p>
+                <div id="form-draft-picker"></div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             VIEW 5: PROFILE & RESUME RECOMMENDATIONS (Opened from Left Menu)
+             ================================================================ -->
+        <section id="view-profile" class="view-panel view-page" hidden>
+          <div class="page-inner" style="max-width: 760px;">
+            <div class="page-header">
+              <h1 id="profile-panel-title" tabindex="-1">Profile &amp; Resume Recommendations</h1>
+              <p id="profile-panel-desc">Upload your resume (.pdf, .docx, .txt) or paste your profile, choose qualitative family preferences, and get Reach, Match &amp; Safety recommendations in chat.</p>
+            </div>
+
+            <div class="clean-card">
+              <div class="upload-box" id="resume-dropzone">
+                <p style="font-weight:700; color:var(--green-900);">Drop Resume PDF, DOCX, or TXT here</p>
+                <p class="field-hint" id="resume-file-status" style="margin:4px 0 10px;">No file uploaded yet — or paste profile below</p>
+                <input type="file" id="profile-resume-file" class="visually-hidden" accept=".pdf,.docx,.txt,.md">
+                <button type="button" class="btn-secondary btn-sm" id="choose-resume-btn">Choose File</button>
+              </div>
+
+              <form id="profile-qual-form" aria-labelledby="profile-panel-title">
+                <div class="form-field">
+                  <label for="profile-paste-text">Or paste Resume / Profile Summary</label>
+                  <textarea id="profile-paste-text" name="profileText" rows="3" placeholder="e.g., CBSE 94% Commerce + Maths, SAT 1460, Economics Club President, MUN Best Delegate…"></textarea>
+                </div>
+
+                <div class="two-col-fields">
+                  <div class="form-field">
+                    <label for="qual-budget">Annual Family Budget (₹ Lakhs/yr)</label>
+                    <select id="qual-budget" name="budgetLakhs">
+                      <option value="3">Up to ₹3 Lakhs / year</option>
+                      <option value="6">Up to ₹6 Lakhs / year</option>
+                      <option value="10" selected>Up to ₹10 Lakhs / year</option>
+                      <option value="15">₹10–15 Lakhs / year</option>
+                      <option value="20">Flexible (₹15L+ / year)</option>
+                    </select>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="qual-region">Preferred Region</label>
+                    <select id="qual-region" name="preferredRegion">
+                      <option value="Any" selected>Anywhere in India</option>
+                      <option value="North">North (Delhi NCR, Punjab, Rajasthan)</option>
+                      <option value="West">West (Pune, Mumbai, Ahmedabad)</option>
+                      <option value="South">South (Bengaluru, Hyderabad, Chennai, Manipal)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="two-col-fields">
+                  <div class="form-field">
+                    <label for="qual-style">Preferred Learning Style</label>
+                    <select id="qual-style" name="learningStyle">
+                      <option value="interdisciplinary" selected>Interdisciplinary / Liberal Arts</option>
+                      <option value="stem-builder">Hands-on STEM, CS &amp; AI Builder</option>
+                      <option value="business-founder">Business, Finance &amp; Entrepreneurship</option>
+                      <option value="creative-design">Design, Media &amp; Creative Studios</option>
+                      <option value="exam-merit">Traditional Merit / High-ROI Legacy</option>
+                    </select>
+                  </div>
+
+                  <div class="form-field">
+                    <label for="qual-priority">Top Family Priority</label>
+                    <select id="qual-priority" name="familyPriority">
+                      <option value="balanced" selected>Balanced Academics + Outcomes</option>
+                      <option value="placements">Strong Corporate Placements</option>
+                      <option value="roi">Best ROI / Affordability</option>
+                      <option value="global">Global Grad School / Exchange</option>
+                      <option value="safety-residential">Safe Self-Contained Campus</option>
+                    </select>
+                  </div>
+                </div>
+
+                <fieldset class="qual-group">
+                  <legend>Financial Aid / Scholarship Need</legend>
+                  <div class="radio-row">
+                    <label class="radio-item"><input type="radio" name="needFinancialAid" value="essential"> Essential</label>
+                    <label class="radio-item"><input type="radio" name="needFinancialAid" value="important" checked> Important</label>
+                    <label class="radio-item"><input type="radio" name="needFinancialAid" value="flexible"> Flexible</label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="qual-group">
+                  <legend>Preferred Campus Vibe</legend>
+                  <div class="radio-row">
+                    <label class="radio-item"><input type="radio" name="campusVibe" value="residential" checked> Gated Residential</label>
+                    <label class="radio-item"><input type="radio" name="campusVibe" value="metro"> Metro City Hub</label>
+                    <label class="radio-item"><input type="radio" name="campusVibe" value="small-close-knit"> Small Seminar Classes</label>
+                  </div>
+                </fieldset>
+
+                <div class="form-field">
+                  <label for="qual-notes">Qualitative Notes (Optional)</label>
+                  <input type="text" id="qual-notes" name="notes" placeholder="e.g., Want undergraduate research, debate clubs, or strong mentorship">
+                </div>
+
+                <button type="submit" class="btn-primary" id="run-recommend-btn" style="width:100%;">
+                  Get Recommendations in Chat →
+                </button>
+              </form>
+
+              <div id="parsed-profile-summary" style="margin-top: 16px;"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       NATIVE <dialog> MODALS
+       ====================================================================== -->
+  <dialog id="school-dialog" class="sa-dialog" closedby="any" aria-labelledby="school-dialog-title">
+    <div class="dialog-head">
+      <h1 id="school-dialog-title">University Details</h1>
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="school-dialog" aria-label="Close university details">Close ✕</button>
+    </div>
+    <div class="dialog-body" id="school-dialog-body"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="school-dialog">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="compare-dialog" class="sa-dialog" closedby="any" aria-labelledby="compare-dialog-title" style="max-width: min(1020px, 96vw);">
+    <div class="dialog-head">
+      <h1 id="compare-dialog-title">Side-by-Side Comparison</h1>
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="compare-dialog" aria-label="Close comparison dialog">Close ✕</button>
+    </div>
+    <div class="dialog-body" id="compare-dialog-body"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="compare-dialog">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="sa-dialog" closedby="any" aria-labelledby="settings-dialog-title" style="max-width: min(520px, 94vw);">
+    <div class="dialog-head">
+      <h1 id="settings-dialog-title">AI Mode &amp; Live Search Grounding</h1>
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="settings-dialog" aria-label="Close settings">Close ✕</button>
+    </div>
+    <form id="settings-form">
+      <div class="dialog-body">
+        <p style="font-size: 14px; color: var(--neutral-700); margin-bottom: 12px;">
+          <strong>Simple Applyy Buddy works 100% out-of-the-box</strong> with 25 verified Indian universities, live Wikipedia/DuckDuckGo/review lookup, PDF/DOCX resume parsing, voice notes, and EN/Hinglish/हिन्दी support.
+        </p>
+        <p style="font-size: 13.5px; color: var(--neutral-700); margin-bottom: 16px;">
+          Optionally add a <strong>Gemini API Key</strong> for Gemini 2.5 Flash + live Google Search Grounding and multimodal audio transcription. Stored only in your browser.
+        </p>
+        <div class="form-field">
+          <label for="gemini-key-input">Optional Gemini API Key</label>
+          <input type="password" id="gemini-key-input" name="geminiKey" placeholder="AIza..." autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn-ghost btn-sm" id="clear-key-btn">Use Built-in Mode</button>
+        <button type="submit" class="btn-primary btn-sm">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-container" id="toast-container" aria-hidden="true"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

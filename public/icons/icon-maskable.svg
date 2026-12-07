@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="mbg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e7f2ea"/>
+      <stop offset="55%" stop-color="#f8f6f0"/>
+      <stop offset="100%" stop-color="#e2f0f7"/>
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed safe-zone maskable background -->
+  <rect width="512" height="512" fill="url(#mbg)"/>
+  <!-- Emblem scaled cleanly inside the 80% Android maskable safe zone -->
+  <path d="M158 358L256 146L354 358H302L281 308H231L210 358H158Z" fill="#007940"/>
+  <path d="M256 146L354 358H302L256 242V146Z" fill="#1184bd"/>
+  <path d="M196 274L326 206" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+</svg>

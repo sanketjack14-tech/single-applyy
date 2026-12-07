@@ -1,0 +1,57 @@
+{
+  "id": "/",
+  "name": "Simple Applyy Buddy",
+  "short_name": "Applyy Buddy",
+  "description": "Multilingual AI undergraduate admissions advisor for Single Applyy — compare India's top 25 universities or any external school live, capture text and voice thoughts into drafts, and get resume-based recommendations in English, Hinglish, and Hindi.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#ffffff",
+  "theme_color": "#007940",
+  "lang": "en-IN",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New Chat",
+      "short_name": "Chat",
+      "description": "Ask Simple Applyy Buddy anything",
+      "url": "/?view=advisor",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Drafts Vault",
+      "short_name": "Drafts",
+      "description": "View saved text & voice thoughts",
+      "url": "/?view=drafts",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "25 Top Schools",
+      "short_name": "Schools",
+      "description": "Browse & compare India's top 25 universities",
+      "url": "/?view=universities",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

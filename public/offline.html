@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#007940">
+  <title>Offline | Simple Applyy Buddy</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f7f5;
+      color: #1c221e;
+    }
+    .card {
+      max-width: 420px;
+      background: #fff;
+      border: 1px solid #e2e6e3;
+      border-radius: 20px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 8px 28px rgba(18, 32, 24, 0.08);
+    }
+    h1 {
+      font-size: 22px;
+      color: #0e3a23;
+      margin: 12px 0 8px;
+    }
+    p {
+      font-size: 14.5px;
+      color: #4c524d;
+      line-height: 1.55;
+      margin: 0 0 18px;
+    }
+    button {
+      background: #007940;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <svg width="48" height="48" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+      <rect x="16" y="16" width="480" height="480" rx="112" fill="#f2f8f5" stroke="#007940" stroke-width="18"/>
+      <path d="M126 382L256 106L386 382H319L291 318H221L193 382H126Z" fill="#007940"/>
+      <path d="M256 106L386 382H319L256 232V106Z" fill="#1184bd"/>
+      <path d="M178 274L348 184" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/>
+    </svg>
+    <h1>You’re currently offline</h1>
+    <p>Simple Applyy Buddy needs a connection to chat or fetch live university reviews. Reconnect and try again.</p>
+    <button type="button" onclick="window.location.reload()">Try Again</button>
+  </main>
+</body>
+</html>

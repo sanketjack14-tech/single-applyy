@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f2f8f5"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#007940"/>
+      <stop offset="100%" stop-color="#1184bd"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)" stroke="url(#ring)" stroke-width="18"/>
+  <!-- Rising Arrow A emblem matching Single Applyy -->
+  <path d="M126 382L256 106L386 382H319L291 318H221L193 382H126Z" fill="#007940"/>
+  <path d="M256 106L386 382H319L256 232V106Z" fill="#1184bd"/>
+  <path d="M178 274L348 184" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/>
+</svg>
