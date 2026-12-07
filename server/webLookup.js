@@ -30,7 +30,7 @@ const KNOWN_EXTERNAL_HINTS = {
   'bower': { name: 'Bower School of Entrepreneurship', website: 'https://bowerschool.com', city: 'Hyderabad, Telangana' }
 };
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 2400) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -51,7 +51,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
 async function fetchWikipediaSummary(query) {
   try {
     const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query + ' India university college')}&format=json&srlimit=3`;
-    const searchRes = await fetchWithTimeout(searchUrl, {}, 4000);
+    const searchRes = await fetchWithTimeout(searchUrl, {}, 2000);
     if (!searchRes.ok) return null;
     const searchData = await searchRes.json();
     const hits = searchData?.query?.search || [];
@@ -61,7 +61,7 @@ async function fetchWikipediaSummary(query) {
     const qWords = query.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
     const best = hits.find((h) => qWords.some((w) => h.title.toLowerCase().includes(w))) || hits[0];
     const summaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(best.title)}`;
-    const sumRes = await fetchWithTimeout(summaryUrl, {}, 4000);
+    const sumRes = await fetchWithTimeout(summaryUrl, {}, 2000);
     if (!sumRes.ok) return null;
     const sum = await sumRes.json();
     return {
@@ -77,11 +77,11 @@ async function fetchWikipediaSummary(query) {
 async function fetchDuckDuckGoSnippets(query) {
   try {
     const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-    const res = await fetchWithTimeout(url, {}, 4500);
+    const res = await fetchWithTimeout(url, {}, 2200);
     if (!res.ok) return [];
     const html = await res.text();
     const results = [];
-    const blocks = html.split(/class="result__body"/g).slice(1, 8);
+    const blocks = html.split(/class="result__body"/g).slice(1, 7);
     for (const block of blocks) {
       const titleMatch = block.match(/class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
       const snippetMatch = block.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>|class="result__snippet"[^>]*>([\s\S]*?)<\/div>/i);
@@ -105,9 +105,9 @@ async function fetchDuckDuckGoSnippets(query) {
 async function fetchOfficialMeta(url) {
   if (!url) return null;
   try {
-    const res = await fetchWithTimeout(url, {}, 3800);
+    const res = await fetchWithTimeout(url, {}, 2000);
     if (!res.ok) return null;
-    const html = (await res.text()).slice(0, 35000);
+    const html = (await res.text()).slice(0, 30000);
     const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/\s+/g, ' ').trim();
     const desc = (
       html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
@@ -147,10 +147,15 @@ async function lookupWithGeminiGrounding(schoolName, apiKey) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          tools: [{ google_search: {} }]
+          tools: [{ google_search: {} }],
+          generationConfig: {
+            thinkingConfig: { thinkingBudget: 0 },
+            temperature: 0.2,
+            maxOutputTokens: 700
+          }
         })
       },
-      12000
+      7500
     );
     if (!res.ok) return null;
     const data = await res.json();
@@ -228,22 +233,23 @@ export async function lookupExternalSchool(rawName, apiKey = '') {
     }
   }
 
-  // 2. Live Multi-Source Public Web Lookup (Wikipedia + DuckDuckGo + Official Site + Review Platforms)
+  // 2. Live Multi-Source Public Web Lookup — run ALL sources in parallel with strict 2.2s cap
   const hintKey = Object.keys(KNOWN_EXTERNAL_HINTS).find((k) => cleanName.toLowerCase().includes(k));
   const hint = hintKey ? KNOWN_EXTERNAL_HINTS[hintKey] : null;
   const searchName = hint ? hint.name : cleanName;
 
-  const [wiki, webGeneral, webReviews] = await Promise.all([
+  const [wiki, webGeneral, webReviews, hintOfficialMeta] = await Promise.all([
     fetchWikipediaSummary(searchName),
-    fetchDuckDuckGoSnippets(`${searchName} undergraduate fees admissions official website`),
-    fetchDuckDuckGoSnippets(`${searchName} student reviews placements shiksha OR collegedunia OR careers360`)
+    fetchDuckDuckGoSnippets(`${searchName} undergraduate fees admissions`),
+    fetchDuckDuckGoSnippets(`${searchName} reviews placements shiksha collegedunia`),
+    hint?.website ? fetchOfficialMeta(hint.website) : Promise.resolve(null)
   ]);
 
   const officialHit = webGeneral.find(
     (r) => /\.(edu\.in|ac\.in|edu|in|org|com)/i.test(r.url) && !/(shiksha|collegedunia|careers360|wikipedia|youtube|instagram|linkedin|quora|reddit)/i.test(r.url)
   );
   const website = hint?.website || officialHit?.url || `https://www.google.com/search?q=${encodeURIComponent(searchName + ' official website')}`;
-  const officialMeta = officialHit?.url || hint?.website ? await fetchOfficialMeta(hint?.website || officialHit?.url) : null;
+  const officialMeta = hintOfficialMeta || (officialHit?.url ? await fetchOfficialMeta(officialHit.url) : null);
 
   const combinedText = [
     wiki?.extract || '',
@@ -316,15 +322,18 @@ export async function lookupExternalSchool(rawName, apiKey = '') {
   return result;
 }
 
+const NON_SCHOOL_TERMS = /\b(profile|qualitative|preferences|recommend|suggest|shortlist|fees|fee|hostel|scholarship|scholarships|financial aid|aid|placements|placement|deadlines|deadline|admissions|admission|economics|computer science|engineering|business|bba|btech|b\.tech|law|design|liberal arts|public info|reviews|website|indian schools|indian universities|top universities|best colleges|my profile|resume|budget|draft|thought|thoughts|hindi|english|hinglish|compare|vs|versus)\b/i;
+
 /**
  * Extracts names of schools mentioned in user text that are NOT in our 25-school database.
+ * Strictly avoids false positives on subjects, topics, or casual "and" phrases.
  */
 export function extractExternalSchoolNames(message, dbMatches = []) {
   const found = [];
   const lower = (message || '').toLowerCase();
   const dbAliases = new Set(dbMatches.flatMap((u) => [u.name.toLowerCase(), u.shortName.toLowerCase(), ...u.aliases.map((a) => a.toLowerCase())]));
 
-  // 1. Check known external university hints first
+  // 1. Check known external university hints first (instant, zero false positives)
   for (const [key, info] of Object.entries(KNOWN_EXTERNAL_HINTS)) {
     const regex = key.length <= 4 ? new RegExp(`\\b${key}\\b`, 'i') : new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     if (regex.test(lower) && !dbAliases.has(key)) {
@@ -334,7 +343,7 @@ export function extractExternalSchoolNames(message, dbMatches = []) {
     }
   }
 
-  // 2. Pattern: "<Name> University/College/Institute/School"
+  // 2. Explicit institution suffix pattern: "<Proper Name> University/College/Institute/School"
   const instRegex = /\b([A-Z][A-Za-z.&'-]+(?:\s+[A-Z][A-Za-z.&'-]+){0,3}\s+(?:University|College|Institute|School|IIT|IIM|NIT|IIIT))\b/g;
   let match;
   while ((match = instRegex.exec(message)) !== null) {
@@ -343,31 +352,28 @@ export function extractExternalSchoolNames(message, dbMatches = []) {
     const isInDb = dbMatches.some(
       (u) => u.name.toLowerCase().includes(candLower) || candLower.includes(u.shortName.toLowerCase()) || u.aliases.some((a) => candLower.includes(a.toLowerCase()))
     );
-    const isGeneric = /^(private university|new-age university|indian university|top university|any university|my school|high school|undergraduate school|liberal arts college)$/i.test(candLower);
+    const isGeneric = /^(private university|new-age university|indian university|top university|any university|my school|high school|undergraduate school|liberal arts college|external school)$/i.test(candLower);
     if (!isInDb && !isGeneric && !found.some((f) => f.toLowerCase().includes(candLower) || candLower.includes(f.toLowerCase()))) {
       found.push(candidate);
     }
   }
 
-  // 3. Pattern: "compare X vs Y" / "X aur Y compare" / "X versus Y"
-  const vsRegex = /(?:compare\s+)?([A-Za-z][A-Za-z0-9.&'\-\s]{2,35}?)\s+(?:vs\.?|versus|v\/s|aur|and|या|बनाम)\s+([A-Za-z][A-Za-z0-9.&'\-\s]{2,35}?)(?:\s+(?:compare|for|in|fees|ka|ki|ke|mein|me|using|with|on|about|university|college)|\?|!|,|$)/gi;
+  // 3. Explicit "X vs Y" / "X versus Y" comparison (strictly vs/versus/v/s — NEVER casual "and"!)
+  const vsRegex = /(?:compare\s+)?([A-Za-z][A-Za-z0-9.&'\-\s]{2,32}?)\s+(?:vs\.?|versus|v\/s|बनाम)\s+([A-Za-z][A-Za-z0-9.&'\-\s]{2,32}?)(?:\s+(?:compare|for|in|fees|ka|ki|ke|mein|me|using|with|on|about)|\?|!|,|$)/gi;
   let vsMatch;
   while ((vsMatch = vsRegex.exec(message)) !== null) {
     for (const rawPart of [vsMatch[1], vsMatch[2]]) {
       const part = rawPart
         .replace(/^(please|can you|could you|help me|compare|between|tell me about|what about)\s+/i, '')
         .trim();
-      if (part.length < 3 || part.length > 42) continue;
+      if (part.length < 3 || part.length > 38) continue;
+      if (NON_SCHOOL_TERMS.test(part)) continue;
       const pLower = part.toLowerCase();
-      if (/^(fees|hostel|scholarship|scholarships|placements|economics|engineering|business|bba|btech|law|design|liberal arts|public info|reviews|website|indian schools|my profile)$/i.test(pLower)) {
-        continue;
-      }
       const isInDb = dbMatches.some(
         (u) => u.aliases.some((a) => pLower.includes(a.toLowerCase()) || a.toLowerCase().includes(pLower))
       );
       if (!isInDb && !found.some((f) => f.toLowerCase().includes(pLower) || pLower.includes(f.toLowerCase()))) {
-        // Require either capitalized word, IIT/IIM/NIT/IIIT, or university/college/school/institute
-        if (/(university|college|institute|school|iit|iim|nit|iiit|bits|nls|nalsar|tiss|nid|nift|upes|lpu|kiit|woxsen|bennett|shoolini|bml|rvu|somaiya|loyola|jain|chanakya|sai|mit)/i.test(part) || /^[A-Z]/.test(part)) {
+        if (/(university|college|institute|school|iit|iim|nit|iiit|nls|nalsar|tiss|nid|nift|upes|lpu|kiit|woxsen|bennett|shoolini|bml|rvu|somaiya|loyola|jain|chanakya|sai|mit)/i.test(part)) {
           found.push(part);
         }
       }

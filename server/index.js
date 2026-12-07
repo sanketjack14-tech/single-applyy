@@ -53,7 +53,12 @@ async function transcribeAudioWithGemini(buffer, mimeType, lang, apiKey, roughTr
               { text: `Listen to this high school student's voice memo for their Indian undergraduate college application.${roughNote} Fix any speech-to-text mishearings (names, places, Indian initiatives, acronyms), remove spoken fillers ("hi", "um", "save this for me"), keep 100% of their authentic facts, and DO NOT add cliché boilerplate intros/outros. ${langHint} Return strict JSON only: {"title": "short 3-6 word title", "transcript": "cleaned verbatim transcript", "polished": "polished natural application-ready paragraph"}` },
               { inline_data: { mime_type: mimeType || 'audio/webm', data: buffer.toString('base64') } }
             ]
-          }]
+          }],
+          generationConfig: {
+            thinkingConfig: { thinkingBudget: 0 },
+            temperature: 0.3,
+            maxOutputTokens: 600
+          }
         }),
         signal: controller.signal
       }
@@ -87,7 +92,12 @@ async function polishTextWithGemini(rawText, lang, apiKey) {
             parts: [{
               text: `Polish this student's raw college-application thought/transcript: "${rawText}". Fix any speech-to-text errors, remove spoken greetings and meta-commands ("hi", "save these thoughts for me"), organize into smooth natural sentences, preserve all real facts without inventing details, and avoid generic cliché intros/outros. ${langHint} Return ONLY the polished paragraph.`
             }]
-          }]
+          }],
+          generationConfig: {
+            thinkingConfig: { thinkingBudget: 0 },
+            temperature: 0.3,
+            maxOutputTokens: 450
+          }
         }),
         signal: controller.signal
       }
@@ -118,6 +128,10 @@ app.get('/sw.js', (_req, res) => {
 });
 
 app.use(express.static(path.resolve(__dirname, '../public')));
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, ts: Date.now() });
+});
 
 // Initial bootstrap state
 app.get('/api/bootstrap', async (_req, res) => {

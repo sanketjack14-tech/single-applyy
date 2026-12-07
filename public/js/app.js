@@ -638,6 +638,8 @@ function appendMessage({ role, text, lang = 'en', savedDraft = null, comparison 
   scrollChatToBottom();
 }
 
+let slowNoticeTimer = null;
+
 function showTypingIndicator() {
   document.getElementById('chat-welcome').hidden = true;
   const container = document.getElementById('chat-messages');
@@ -648,13 +650,21 @@ function showTypingIndicator() {
     <div class="msg-avatar" aria-hidden="true">SA</div>
     <div class="msg-body">
       <div class="typing-dots" aria-label="Simple Applyy Buddy is thinking"><span></span><span></span><span></span></div>
+      <span id="slow-server-hint" class="field-hint" hidden>Looking up live info / waking server…</span>
     </div>
   `;
   container.appendChild(row);
   scrollChatToBottom();
+
+  clearTimeout(slowNoticeTimer);
+  slowNoticeTimer = setTimeout(() => {
+    const hint = document.getElementById('slow-server-hint');
+    if (hint) hint.hidden = false;
+  }, 3200);
 }
 
 function hideTypingIndicator() {
+  clearTimeout(slowNoticeTimer);
   document.getElementById('typing-indicator')?.remove();
 }
 

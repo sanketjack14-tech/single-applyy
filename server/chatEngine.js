@@ -10,9 +10,14 @@ async function callGeminiOptional(prompt, apiKey, useSearch = false) {
   if (!apiKey) return null;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), 7000);
     const body = {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }]
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        thinkingConfig: { thinkingBudget: 0 },
+        temperature: 0.4,
+        maxOutputTokens: 512
+      }
     };
     if (useSearch) body.tools = [{ google_search: {} }];
 

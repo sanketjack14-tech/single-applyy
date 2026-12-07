@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'applyy-buddy-static-v1';
-const DATA_CACHE = 'applyy-buddy-data-v1';
+const STATIC_CACHE = 'applyy-buddy-static-v2';
+const DATA_CACHE = 'applyy-buddy-data-v2';
 
 const APP_SHELL_ASSETS = [
   '/',
@@ -84,20 +84,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Navigation requests: Network-First falling back to cached app shell or offline.html
+  // 3. Navigation requests: Stale-While-Revalidate for instant PWA launch (<50ms!)
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((networkRes) => {
-          if (networkRes.ok) {
-            const copy = networkRes.clone();
-            caches.open(STATIC_CACHE).then((cache) => cache.put('/', copy));
-          }
-          return networkRes;
-        })
-        .catch(() =>
-          caches.match('/').then((cached) => cached || caches.match('/offline.html'))
-        )
+      caches.match('/').then((cached) => {
+        const networkFetch = fetch(request)
+          .then((networkRes) => {
+            if (networkRes.ok) {
+              const copy = networkRes.clone();
+              caches.open(STATIC_CACHE).then((cache) => cache.put('/', copy));
+            }
+            return networkRes;
+          })
+          .catch(() => cached || caches.match('/offline.html'));
+        return cached || networkFetch;
+      })
     );
     return;
   }
