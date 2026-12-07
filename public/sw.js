@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'applyy-buddy-static-v3';
-const DATA_CACHE = 'applyy-buddy-data-v3';
+const STATIC_CACHE = 'applyy-buddy-static-v4';
+const DATA_CACHE = 'applyy-buddy-data-v4';
 
 const APP_SHELL_ASSETS = [
   '/',
@@ -39,17 +39,16 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Only handle same-origin HTTP(S) requests
   if (url.origin !== self.location.origin) return;
 
-  // 1. Mutating API calls (POST/PUT/DELETE): network-only with clean offline JSON error
+  // 1. Mutating API calls: network-only with clean offline JSON error
   if (request.method !== 'GET') {
     if (url.pathname.startsWith('/api/')) {
       event.respondWith(
         fetch(request).catch(() =>
           new Response(
             JSON.stringify({
-              error: 'You appear to be offline. Reconnect to send new messages, record voice drafts, or run live web lookups.'
+              error: 'You appear to be offline. Reconnect to send messages or save voice drafts.'
             }),
             { status: 503, headers: { 'Content-Type': 'application/json' } }
           )
@@ -59,7 +58,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Read-only API calls (/api/bootstrap, /api/universities, /api/audio/*): Network-First with Cache Fallback
+  // 2. Read-only API calls: Network-First with Cache Fallback
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request)
@@ -84,26 +83,35 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Navigation requests: Stale-While-Revalidate for instant PWA launch (<50ms!)
-  if (request.mode === 'navigate') {
+  // 3. Navigation & JS/CSS app code: Network-First so PWA deploys take effect immediately!
+  const isAppCode = request.mode === 'navigate'
+    || url.pathname === '/'
+    || url.pathname.endsWith('.html')
+    || url.pathname.endsWith('.js')
+    || url.pathname.endsWith('.css');
+
+  if (isAppCode) {
     event.respondWith(
-      caches.match('/').then((cached) => {
-        const networkFetch = fetch(request)
-          .then((networkRes) => {
-            if (networkRes.ok) {
-              const copy = networkRes.clone();
-              caches.open(STATIC_CACHE).then((cache) => cache.put('/', copy));
-            }
-            return networkRes;
-          })
-          .catch(() => cached || caches.match('/offline.html'));
-        return cached || networkFetch;
-      })
+      fetch(request)
+        .then((networkRes) => {
+          if (networkRes.ok) {
+            const copy = networkRes.clone();
+            const cacheKey = request.mode === 'navigate' ? '/' : request;
+            caches.open(STATIC_CACHE).then((cache) => cache.put(cacheKey, copy));
+          }
+          return networkRes;
+        })
+        .catch(() => {
+          if (request.mode === 'navigate') {
+            return caches.match('/').then((cached) => cached || caches.match('/offline.html'));
+          }
+          return caches.match(request);
+        })
     );
     return;
   }
 
-  // 4. Static assets: Stale-While-Revalidate
+  // 4. Static icons/images: Cache-First with background refresh
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

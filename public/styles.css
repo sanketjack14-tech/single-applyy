@@ -844,15 +844,17 @@ body.sidebar-collapsed .side-nav-item {
 }
 
 .voice-live-transcript {
+  width: 100%;
   margin-top: 8px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--neutral-0);
   border: 1px solid var(--neutral-200);
-  font-size: 13px;
-  color: var(--neutral-700);
-  max-height: 82px;
-  overflow-y: auto;
+  font-size: 14px;
+  color: var(--neutral-900);
+  min-height: 54px;
+  max-height: 110px;
+  resize: vertical;
 }
 
 .voice-audio-box {

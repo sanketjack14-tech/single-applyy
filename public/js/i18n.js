@@ -18,7 +18,7 @@ export const UI_STRINGS = {
     voiceStopSave: 'Stop & Save Draft',
     voiceCancel: 'Cancel',
     uploadResumeBtn: 'Upload resume',
-    inputPlaceholder: 'Ask Simple Applyy Buddy anything — compare colleges, record a thought, or chat in Hindi / Hinglish…',
+    inputPlaceholder: 'Ask anything, compare schools, or record a thought…',
     composerFootnote: 'Simple Applyy Buddy • 25 verified Indian universities + live public web lookup • EN / Hinglish / हिन्दी',
     quickPrompts: [
       {

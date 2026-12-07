@@ -45,50 +45,52 @@ function normalizeAudioMime(rawMime = '', filename = '') {
 
 async function transcribeAudioWithGemini(buffer, mimeType, lang, apiKey, roughTranscript = '') {
   if (!apiKey || !buffer?.length) return null;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 16000);
-    const cleanMime = normalizeAudioMime(mimeType);
-    const langHint = lang === 'hi'
-      ? 'Write the polished draft in refined Hindi (Devanagari).'
-      : 'Write the polished draft in crisp, natural, authentic English suitable for an Indian undergraduate college application (Ashoka/FLAME/Krea style).';
-    const roughNote = roughTranscript ? ` Browser rough transcript (may contain speech-to-text errors): "${roughTranscript}".` : '';
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            role: 'user',
-            parts: [
-              { text: `Listen to this high school student's voice memo for their Indian undergraduate college application.${roughNote} Fix any speech-to-text mishearings (names, places, Indian initiatives, acronyms), remove spoken fillers ("hi", "um", "save this for me"), keep 100% of their authentic facts, and DO NOT add cliché boilerplate intros/outros. ${langHint} Return strict JSON only: {"title": "short 3-6 word title", "transcript": "cleaned verbatim transcript", "polished": "polished natural application-ready paragraph"}` },
-              { inline_data: { mime_type: cleanMime, data: buffer.toString('base64') } }
-            ]
-          }],
-          generationConfig: {
-            thinkingConfig: { thinkingBudget: 0 },
-            temperature: 0.3,
-            maxOutputTokens: 600
-          }
-        }),
-        signal: controller.signal
-      }
-    );
-    clearTimeout(timer);
-    if (!res.ok) {
-      console.warn('Gemini audio transcription failed:', res.status, await res.text().catch(() => ''));
-      return null;
+  const cleanMime = normalizeAudioMime(mimeType);
+  const langHint = lang === 'hi'
+    ? 'Write the polished draft in refined Hindi (Devanagari).'
+    : 'Write the polished draft in crisp, natural, authentic English suitable for an Indian undergraduate college application (Ashoka/FLAME/Krea style).';
+  const roughNote = roughTranscript ? ` Browser rough transcript (may contain speech-to-text errors): "${roughTranscript}".` : '';
+  const payload = JSON.stringify({
+    contents: [{
+      role: 'user',
+      parts: [
+        { text: `Listen to this high school student's voice memo for their Indian undergraduate college application.${roughNote} Fix any speech-to-text mishearings (names, places, Indian initiatives, acronyms), remove spoken fillers ("hi", "um", "save this for me"), keep 100% of their authentic facts, and DO NOT add cliché boilerplate intros/outros. ${langHint} Return strict JSON only: {"title": "short 3-6 word title", "transcript": "cleaned verbatim transcript", "polished": "polished natural application-ready paragraph"}` },
+        { inline_data: { mime_type: cleanMime, data: buffer.toString('base64') } }
+      ]
+    }],
+    generationConfig: {
+      temperature: 0.3,
+      maxOutputTokens: 600
     }
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '';
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return null;
-    return JSON.parse(jsonMatch[0]);
-  } catch (err) {
-    console.warn('Gemini audio transcription error:', err.message);
-    return null;
+  });
+
+  for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 16000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          signal: controller.signal
+        }
+      );
+      clearTimeout(timer);
+      if (!res.ok) {
+        console.warn(`Gemini audio (${model}) failed:`, res.status, await res.text().catch(() => ''));
+        continue;
+      }
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '';
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) return JSON.parse(jsonMatch[0]);
+    } catch (err) {
+      console.warn(`Gemini audio (${model}) error:`, err.message);
+    }
   }
+  return null;
 }
 
 async function polishTextWithGemini(rawText, lang, apiKey) {

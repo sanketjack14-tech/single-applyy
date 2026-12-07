@@ -1185,6 +1185,7 @@ function getVoiceElements(surface) {
     timer: document.getElementById(`${surface}-voice-timer`),
     langTag: document.getElementById(`${surface}-voice-lang-tag`),
     transcriptEl: document.getElementById(`${surface}-voice-transcript`),
+    hintEl: document.getElementById(`${surface}-voice-hint`),
     saveBtn: document.getElementById(`${surface}-voice-save`)
   };
 }
@@ -1231,13 +1232,15 @@ function getCombinedVoiceTranscript() {
   ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-function startSpeechRecognitionInstance(speechLang, ui, allowFallbackReleaseMic) {
+function startSpeechRecognitionInstance(speechLang, ui, allowFallbackReleaseMic, isAndroid) {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) return null;
 
   const rec = new SpeechRec();
-  rec.continuous = true;
+  // Android Chrome continuous=true frequently drops/duplicates results; single-utterance restart loop is far more reliable on Android
+  rec.continuous = !isAndroid;
   rec.interimResults = true;
+  rec.maxAlternatives = 1;
   rec.lang = speechLang;
 
   rec.onresult = (event) => {
@@ -1251,14 +1254,14 @@ function startSpeechRecognitionInstance(speechLang, ui, allowFallbackReleaseMic)
     voiceRecorder.finalTranscript = sessionFinal.trim();
     voiceRecorder.interimTranscript = sessionInterim.trim();
     const combined = getCombinedVoiceTranscript();
-    if (ui.transcriptEl) {
-      ui.transcriptEl.textContent = combined || 'Listening… speak clearly in English, Hinglish, or हिन्दी.';
+    if (ui.transcriptEl && combined) {
+      ui.transcriptEl.value = combined;
     }
   };
 
   rec.onerror = (event) => {
     const errCode = event?.error || '';
-    // On mobile/PWA or some desktop mics, holding getUserMedia simultaneously causes audio-capture lock
+    if (errCode === 'no-speech') return;
     if ((errCode === 'audio-capture' || errCode === 'aborted') && allowFallbackReleaseMic && voiceRecorder.stream) {
       try {
         if (voiceRecorder.mediaRecorder && voiceRecorder.mediaRecorder.state !== 'inactive') {
@@ -1269,33 +1272,36 @@ function startSpeechRecognitionInstance(speechLang, ui, allowFallbackReleaseMic)
       voiceRecorder.stream = null;
       voiceRecorder.mediaRecorder = null;
       voiceRecorder.chunks = [];
-    } else if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-      if (ui.transcriptEl && !getCombinedVoiceTranscript()) {
-        ui.transcriptEl.textContent = 'Browser speech-to-text is blocked in this PWA mode. Audio is still recording (add a Gemini key in AI Mode for automatic audio transcription).';
-      }
+    } else if (ui.hintEl) {
+      ui.hintEl.textContent = `Speech note (${errCode}) — you can also tap the box above and use keyboard mic 🎙️ or type directly.`;
     }
   };
 
   rec.onend = () => {
-    // Commit finished words BEFORE restarting so pauses never wipe prior speech!
-    if (voiceRecorder.finalTranscript) {
-      voiceRecorder.committedTranscript = [voiceRecorder.committedTranscript, voiceRecorder.finalTranscript].filter(Boolean).join(' ').trim();
+    // Commit BOTH final AND any remaining interim speech so Android never loses spoken words on pause/restart!
+    const pending = voiceRecorder.finalTranscript || voiceRecorder.interimTranscript;
+    if (pending) {
+      if (!voiceRecorder.committedTranscript.endsWith(pending)) {
+        voiceRecorder.committedTranscript = [voiceRecorder.committedTranscript, pending].filter(Boolean).join(' ').trim();
+      }
       voiceRecorder.finalTranscript = '';
       voiceRecorder.interimTranscript = '';
+      if (ui.transcriptEl) ui.transcriptEl.value = voiceRecorder.committedTranscript;
     }
     if (voiceRecorder.active && voiceRecorder.recognition === rec) {
       setTimeout(() => {
         if (voiceRecorder.active && voiceRecorder.recognition === rec) {
           try { rec.start(); } catch { /* ignore */ }
         }
-      }, 120);
+      }, 150);
     }
   };
 
   try {
     rec.start();
     return rec;
-  } catch {
+  } catch (err) {
+    if (ui.hintEl) ui.hintEl.textContent = `Could not start speech recognition: ${err.message}`;
     return null;
   }
 }
@@ -1319,13 +1325,13 @@ async function startVoiceThoughtRecording(surface) {
   const s = UI_STRINGS[appState.lang] || UI_STRINGS.en;
   const ui = getVoiceElements(surface);
   const speechLang = appState.lang === 'hi' ? 'hi-IN' : 'en-IN';
-  const isMobileOrPwa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-    || window.matchMedia('(display-mode: standalone)').matches
-    || window.navigator.standalone === true;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   const hasGeminiAudioAI = Boolean(appState.geminiKey || appState.hasServerGeminiKey);
 
-  // On mobile/standalone PWA without Gemini audio transcription, don't let getUserMedia lock the mic away from SpeechRecognition!
-  const shouldRecordAudio = supportsMediaRecorder && (!isMobileOrPwa || !SpeechRec || hasGeminiAudioAI);
+  // On Android (Chrome & PWA), holding getUserMedia simultaneously locks the hardware mic away from SpeechRecognition.
+  // Give SpeechRecognition 100% exclusive mic access on Android when available so spoken words are always captured!
+  const shouldRecordAudio = supportsMediaRecorder && (!isAndroid || !SpeechRec);
 
   try {
     voiceRecorder.active = true;
@@ -1336,6 +1342,14 @@ async function startVoiceThoughtRecording(surface) {
     voiceRecorder.interimTranscript = '';
     voiceRecorder.startedAt = Date.now();
     voiceRecorder.mimeType = '';
+
+    if (ui.transcriptEl) ui.transcriptEl.value = '';
+    if (ui.hintEl) ui.hintEl.textContent = '';
+
+    // Start SpeechRecognition SYNCHRONOUSLY inside the user tap gesture BEFORE any await!
+    if (SpeechRec && (!isIOS || !window.navigator.standalone)) {
+      voiceRecorder.recognition = startSpeechRecognitionInstance(speechLang, ui, !hasGeminiAudioAI, isAndroid);
+    }
 
     if (shouldRecordAudio) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1355,21 +1369,17 @@ async function startVoiceThoughtRecording(surface) {
       mr.start(250);
     }
 
-    if (SpeechRec) {
-      voiceRecorder.recognition = startSpeechRecognitionInstance(speechLang, ui, !hasGeminiAudioAI);
-    }
-
     if (ui.bar) ui.bar.hidden = false;
     if (ui.btn) ui.btn.setAttribute('aria-pressed', 'true');
     if (ui.btnText) ui.btnText.textContent = s.voiceRecordingActive;
     if (ui.status) ui.status.textContent = s.voiceRecordingActive;
     if (ui.langTag) ui.langTag.textContent = speechLang;
-    if (ui.transcriptEl) {
-      ui.transcriptEl.textContent = voiceRecorder.recognition
-        ? 'Listening… speak your thought in English, Hinglish, or हिन्दी!'
+    if (ui.hintEl && !ui.hintEl.textContent) {
+      ui.hintEl.textContent = voiceRecorder.recognition
+        ? (isAndroid ? 'Live Android speech capture active — speak naturally and watch your words appear above.' : 'Listening… speak naturally in English, Hinglish, or हिन्दी.')
         : hasGeminiAudioAI
-          ? 'Recording audio… Gemini will transcribe and polish your voice thought when you stop!'
-          : 'Recording audio… tip: add a Gemini API key in AI Mode for automatic voice transcription on iPhone/standalone PWA.';
+          ? 'Audio recording active — Gemini will transcribe and polish when you tap Stop & Save.'
+          : 'Audio recording active — you can also type/dictate notes in the box above, or add a Gemini key in AI Mode for automatic audio transcription.';
     }
 
     voiceRecorder.timerId = setInterval(() => {
@@ -1413,16 +1423,17 @@ async function stopAndSaveVoiceThought() {
   const durationSec = Math.max(1, Math.round((Date.now() - voiceRecorder.startedAt) / 1000));
   const mr = voiceRecorder.mediaRecorder;
   const rec = voiceRecorder.recognition;
+  const manualBoxText = (ui.transcriptEl?.value || '').trim();
   voiceRecorder.active = false;
 
-  // 1. Gracefully stop SpeechRecognition FIRST and give it up to 450ms to flush the last spoken phrase!
+  // 1. Gracefully stop SpeechRecognition FIRST and wait up to 600ms for Android to flush the last phrase!
   if (rec) {
     await new Promise((resolve) => {
       const done = () => {
         clearTimeout(timeout);
         resolve();
       };
-      const timeout = setTimeout(done, 450);
+      const timeout = setTimeout(done, 600);
       const prevOnEnd = rec.onend;
       rec.onend = () => {
         if (typeof prevOnEnd === 'function') prevOnEnd();
@@ -1455,7 +1466,9 @@ async function stopAndSaveVoiceThought() {
     });
   }
 
-  const transcript = getCombinedVoiceTranscript();
+  // Prefer the longer of live speech buffer or user-edited textarea
+  const speechTranscript = getCombinedVoiceTranscript();
+  const transcript = manualBoxText.length >= speechTranscript.length ? manualBoxText : speechTranscript;
   const actualMime = (audioBlob?.type || voiceRecorder.mimeType || 'audio/webm').toLowerCase();
 
   cleanupVoiceResources();
@@ -1463,7 +1476,7 @@ async function stopAndSaveVoiceThought() {
   resetVoiceUi(surface);
 
   if (!transcript && (!audioBlob || audioBlob.size === 0)) {
-    announce('No speech or audio was detected. Please check microphone permission and try again.');
+    announce('No speech was detected. Please check microphone permission in Android site settings and try again.');
     return;
   }
 
@@ -1731,10 +1744,20 @@ function wireEvents() {
 // ============================================================================
 
 function initPwa() {
-  // 1. Register Service Worker for offline app shell & cached universities/drafts
+  // 1. Register Service Worker for offline app shell & auto-refresh when a new SW replaces an older one
   if ('serviceWorker' in navigator) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshed = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !refreshed) {
+        refreshed = true;
+        window.location.reload();
+      }
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((reg) => {
+        reg.update().catch(() => {});
+      }).catch((err) => {
         console.warn('Service worker registration skipped:', err.message);
       });
     });
