@@ -320,7 +320,7 @@ function switchView(viewName, focusHeading = false) {
   if (MOBILE_MQ.matches) closeMobileDrawer(false);
 
   const titles = {
-    advisor: 'Simple Applyy Buddy | AI Admissions Advisor',
+    advisor: 'Single Applyy',
     universities: '25 Top Indian Universities | Single Applyy',
     drafts: 'Drafts Vault | Single Applyy',
     form: 'Common Application Form | Single Applyy',
@@ -650,7 +650,7 @@ function showTypingIndicator() {
   row.innerHTML = `
     <div class="msg-avatar" aria-hidden="true">SA</div>
     <div class="msg-body">
-      <div class="typing-dots" aria-label="Simple Applyy Buddy is thinking"><span></span><span></span><span></span></div>
+      <div class="typing-dots" aria-label="Single Applyy Buddy is thinking"><span></span><span></span><span></span></div>
       <span id="slow-server-hint" class="field-hint" hidden>Looking up live info / waking server…</span>
     </div>
   `;
@@ -1806,7 +1806,7 @@ function initPwa() {
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = undefined;
     installButton.hidden = true;
-    announce('Simple Applyy Buddy was installed!');
+    announce('Single Applyy Buddy was installed!');
   });
 
   installButton.addEventListener('click', async () => {
@@ -1818,13 +1818,13 @@ function initPwa() {
       if (supportsWebInstall) {
         await navigator.install();
         installButton.hidden = true;
-        announce('Simple Applyy Buddy was installed or opened.');
+        announce('Single Applyy Buddy was installed or opened.');
       } else if (deferredInstallPrompt) {
         const promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = undefined;
         await promptEvent.prompt();
         const { outcome } = await promptEvent.userChoice;
-        announce(outcome === 'accepted' ? 'Simple Applyy Buddy was installed!' : 'Installation canceled.');
+        announce(outcome === 'accepted' ? 'Single Applyy Buddy was installed!' : 'Installation canceled.');
         if (!deferredInstallPrompt) {
           installButton.hidden = true;
         }

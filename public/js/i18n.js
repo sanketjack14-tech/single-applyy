@@ -19,7 +19,7 @@ export const UI_STRINGS = {
     voiceCancel: 'Cancel',
     uploadResumeBtn: 'Upload resume',
     inputPlaceholder: 'Ask anything, compare schools, or record a thought…',
-    composerFootnote: 'Simple Applyy Buddy • 25 verified Indian universities + live public web lookup • EN / Hinglish / हिन्दी',
+    composerFootnote: 'Single Applyy Buddy • 25 verified Indian universities + live public web lookup • EN / Hinglish / हिन्दी',
     quickPrompts: [
       {
         icon: '📝',
@@ -79,7 +79,7 @@ export const UI_STRINGS = {
     voiceCancel: 'Cancel',
     uploadResumeBtn: 'Resume upload',
     inputPlaceholder: 'Ashoka vs FLAME poochein, bahar ka college compare karein, ya thought draft mein save karein…',
-    composerFootnote: 'Simple Applyy Buddy • 25 verified Indian colleges + live public web lookup • EN / Hinglish / हिन्दी',
+    composerFootnote: 'Single Applyy Buddy • 25 verified Indian colleges + live public web lookup • EN / Hinglish / हिन्दी',
     quickPrompts: [
       {
         icon: '📝',
@@ -139,7 +139,7 @@ export const UI_STRINGS = {
     voiceCancel: 'रद्द करें',
     uploadResumeBtn: 'रिज्यूमे अपलोड',
     inputPlaceholder: 'अशोका बनाम फ्लेम पूछें, किसी बाहरी कॉलेज की तुलना करें, या अपना विचार ड्राफ्ट में सहेजें…',
-    composerFootnote: 'Simple Applyy Buddy • 25 सत्यापित भारतीय विश्वविद्यालय + लाइव वेब खोज • EN / Hinglish / हिन्दी',
+    composerFootnote: 'Single Applyy Buddy • 25 सत्यापित भारतीय विश्वविद्यालय + लाइव वेब खोज • EN / Hinglish / हिन्दी',
     quickPrompts: [
       {
         icon: '📝',

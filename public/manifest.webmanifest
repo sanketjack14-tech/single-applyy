@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Simple Applyy Buddy",
-  "short_name": "Applyy Buddy",
+  "name": "Single Applyy",
+  "short_name": "Single Applyy",
   "description": "Multilingual AI undergraduate admissions advisor for Single Applyy — compare India's top 25 universities or any external school live, capture text and voice thoughts into drafts, and get resume-based recommendations in English, Hinglish, and Hindi.",
   "start_url": "/",
   "scope": "/",
@@ -35,7 +35,7 @@
     {
       "name": "New Chat",
       "short_name": "Chat",
-      "description": "Ask Simple Applyy Buddy anything",
+      "description": "Ask Single Applyy Buddy anything",
       "url": "/?view=advisor",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },

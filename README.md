@@ -1,4 +1,4 @@
-# Simple Applyy Buddy — Multilingual AI Admissions Chatbot
+# Single Applyy Buddy — Multilingual AI Admissions Chatbot
 
 An interactive undergraduate admissions companion designed in the official visual identity of **[Single Applyy](https://www.singleapplyy.in/)** (`#007940` emerald green, `#1184bd` ocean blue, Playfair Display + Quicksand + Noto Sans Devanagari typography, warm paper surfaces) for Indian students and their families.
 
@@ -6,7 +6,7 @@ An interactive undergraduate admissions companion designed in the official visua
 
 1. **Thoughts → Drafts Vault → One-Click Form Plug-in**
    - Share raw ideas, stories, extracurricular highlights, or essay thoughts in chat (in English, Hinglish, or Hindi).
-   - Simple Applyy Buddy saves your original thought alongside an application-ready polished draft, classifies it into the best Common Application Form section (`Personal Statement / SOP`, `Why This Major`, `Extracurriculars & Leadership`, `Community Impact`, `Academic Honors & Projects`, `Family & Aid Notes`, `Additional Info`), and lets you **plug any draft into any form section** (append or replace) with one click.
+   - Single Applyy Buddy saves your original thought alongside an application-ready polished draft, classifies it into the best Common Application Form section (`Personal Statement / SOP`, `Why This Major`, `Extracurriculars & Leadership`, `Community Impact`, `Academic Honors & Projects`, `Family & Aid Notes`, `Additional Info`), and lets you **plug any draft into any form section** (append or replace) with one click.
 2. **25 Top Undergraduate Schools of India (Official Website Details)**
    - Verified database covering Ashoka, FLAME, Krea, Plaksha, O.P. Jindal Global University, Shiv Nadar IoE, Azim Premji, Ahmedabad University, Atria, MESA School of Business, BITS Pilani, IIIT Hyderabad, Symbiosis Pune, Christ University, NMIMS Mumbai, Manipal (MAHE), VIT Vellore, Thapar (TIET), SRMIST, Amrita, Mahindra University, ATLAS SkillTech, St. Stephen's, SRCC, and St. Xavier's Mumbai.
    - Side-by-side comparison tables across annual tuition & hostel fees, scholarships/financial aid, entrance exams, deadlines, flagship programs, placements, and student/family insights.

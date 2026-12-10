@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'applyy-buddy-static-v4';
-const DATA_CACHE = 'applyy-buddy-data-v4';
+const STATIC_CACHE = 'applyy-buddy-static-v5';
+const DATA_CACHE = 'applyy-buddy-data-v5';
 
 const APP_SHELL_ASSETS = [
   '/',
